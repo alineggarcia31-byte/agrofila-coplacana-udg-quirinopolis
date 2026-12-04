@@ -297,6 +297,9 @@ let ticketId = null;
 let accessToken = null;
 let realtimeChannel = null;
 
+  let ultimoStatusNotificado = null;
+let audioLiberado = false;
+
 
 /* =========================
    TROCAR DE TELA
@@ -325,6 +328,25 @@ function show(id) {
 ========================= */
 
 function showForm() {
+
+  try {
+    const AudioContextClass =
+      window.AudioContext ||
+      window.webkitAudioContext;
+
+    if (AudioContextClass) {
+      window.agrofilaAudio =
+        window.agrofilaAudio ||
+        new AudioContextClass();
+
+      window.agrofilaAudio.resume();
+
+      audioLiberado = true;
+    }
+
+  } catch (error) {
+    console.error("Erro ao liberar áudio:", error);
+  }
 
   show("form");
 
@@ -667,7 +689,49 @@ async function refresh() {
 
     }
 
+if (
+  ticket.status === "CHAMADO" &&
+  ultimoStatusNotificado !== "CHAMADO"
+) {
 
+  ultimoStatusNotificado = "CHAMADO";
+
+  if (audioLiberado && window.agrofilaAudio) {
+
+    const audio = window.agrofilaAudio;
+
+    if (audio.state === "suspended") {
+      await audio.resume();
+    }
+
+   const oscillator = audio.createOscillator();
+const gain = audio.createGain();
+
+oscillator.connect(gain);
+gain.connect(audio.destination);
+
+oscillator.frequency.value = 880;
+gain.gain.value = 0.25;
+
+const inicio = audio.currentTime;
+
+for (let i = 0; i < 3; i++) {
+  const tempo = inicio + i * 0.35;
+
+  gain.gain.setValueAtTime(0.25, tempo);
+  gain.gain.setValueAtTime(0, tempo + 0.20);
+}
+
+oscillator.start(inicio);
+oscillator.stop(inicio + 0.95);
+
+  }
+
+  if (navigator.vibrate) {
+    navigator.vibrate([300, 150, 300]);
+  }
+
+}
     document.getElementById(
       "summary"
     ).textContent =
@@ -756,7 +820,7 @@ document.getElementById("entryDate").textContent =
       "status"
     ).textContent =
       statusText;
-
+ultimoStatusNotificado = ticket.status;
 
   } catch (e) {
 
